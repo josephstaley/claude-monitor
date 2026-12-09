@@ -1,0 +1,7 @@
+# Release archives: the -PRIVATE one contains a bot token
+dist/
+# Settings and bot tokens
+*.env
+
+__pycache__/
+venv/

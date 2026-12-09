@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+import sys
+from pathlib import Path
+
+if sys.version_info < (3, 10):
+    sys.exit("claude-monitor needs Python 3.10 or newer (Ubuntu 22.04 or newer).")
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from cli import main  # noqa: E402
+
+sys.exit(main())
