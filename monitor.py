@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 BASE = Path.home() / ".claude"
 LOG_DIR = BASE / "monitor"
@@ -573,7 +573,13 @@ def find_bell() -> Path | None:
     return None
 
 
+bell_unavailable = False
+
+
 def play_bell() -> None:
+    global bell_unavailable
+    if bell_unavailable:  # already logged; do not repeat it at every ring
+        return
     try:
         sound_file = find_bell()
         if sound_file:
@@ -586,7 +592,8 @@ def play_bell() -> None:
         if shutil.which("canberra-gtk-play"):
             subprocess.Popen(["canberra-gtk-play", "--id=bell"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
-            logging.warning("No bell.wav and no canberra-gtk-play; bell skipped")
+            bell_unavailable = True
+            logging.warning("No way to play the bell on this computer; bell skipped")
     except Exception:
         logging.exception("Bell sound failed")
 
@@ -1053,8 +1060,9 @@ def serve() -> None:
                 except Exception:
                     logging.exception("Service could not handle an event")
         except Stopped:
-            PAUSED_FILE.touch()
-            logging.info("Service stopped; alerts are off until it starts again")
+            # Logging out of a server also ends the service. Alerts are only off when
+            # `claude-monitor service stop` created PAUSED_FILE; otherwise hooks deliver them.
+            logging.info("Service stopped")
         finally:
             SOCKET_FILE.unlink(missing_ok=True)
 

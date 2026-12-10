@@ -205,10 +205,21 @@ def save_settings(old: dict, new: dict) -> None:
 # ---------------------------------------------------------------- service
 
 def systemctl(*args: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    runtime_dir = f"/run/user/{os.getuid()}"
+    if not env.get("XDG_RUNTIME_DIR") and os.path.isdir(runtime_dir):
+        env["XDG_RUNTIME_DIR"] = runtime_dir  # missing in shells opened with su or sudo
+    command = ["systemctl", "--user", *args]
     try:
-        return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+        return subprocess.run(command, capture_output=True, text=True, env=env)
     except FileNotFoundError:
-        raise Problem("systemd is not available here. Install with --no-service instead.")
+        return subprocess.CompletedProcess(command, 127, "", "systemd is not installed")
+
+
+def service_problem() -> str:
+    """Why a background service cannot run here, or an empty string if it can."""
+    result = systemctl("show-environment")
+    return "" if result.returncode == 0 else (result.stderr.strip() or "no systemd user session")
 
 
 def service_action(*args: str) -> None:
@@ -230,6 +241,11 @@ def wait_for_service() -> None:
 def install_service() -> None:
     if not (APP_DIR / "monitor.py").exists():
         raise Problem("Run `claude-monitor install` first.")
+    problem = service_problem()
+    if problem:
+        raise Problem(f"This login has no systemd user session ({problem}).\n"
+                      f"  Try: loginctl enable-linger {getpass.getuser()}\n"
+                      "  Then: claude-monitor service install")
     UNIT_FILE.parent.mkdir(parents=True, exist_ok=True)
     UNIT_FILE.write_text(
         "[Unit]\n"
@@ -267,10 +283,15 @@ def cmd_service(args) -> None:
         wait_for_service()
         print("✓ Service running. Alerts are on.")
     elif args.action == "stop":
-        service_action("stop", UNIT_NAME)
+        monitor.PAUSED_FILE.touch()  # tells the hooks that alerts are off on purpose
+        try:
+            service_action("stop", UNIT_NAME)
+        except Problem:
+            monitor.PAUSED_FILE.unlink(missing_ok=True)
+            raise
         print("✓ Service stopped. Alerts are off until you start it or log in again.")
     elif args.action == "status":
-        state = systemctl("is-active", UNIT_NAME).stdout.strip() if UNIT_FILE.exists() else "not installed"
+        state = systemctl("is-active", UNIT_NAME).stdout.strip() or "unavailable" if UNIT_FILE.exists() else "not installed"
         login = systemctl("is-enabled", UNIT_NAME).stdout.strip() if UNIT_FILE.exists() else "-"
         hooks = load_settings().get("hooks", {})
         ours = sum(any(is_our_hook(h) for g in hooks.get(e, []) for h in g.get("hooks", [])) for e in HOOK_EVENTS)
@@ -279,6 +300,8 @@ def cmd_service(args) -> None:
         print(f"Claude hooks:   {ours} of {len(HOOK_EVENTS)}")
         print(f"Bell ringing:   {'yes' if monitor.running_ringer_pid() else 'no'}")
         print(f"Version:        {monitor.VERSION}")
+        if state != "active" and ours and not monitor.PAUSED_FILE.exists():
+            print("Alerts are on: without the service, the Claude hooks send them directly.")
         if state != "active":
             raise SystemExit(3)
     elif args.action == "logs":
@@ -317,7 +340,7 @@ def cmd_install(args) -> None:
     config = default_config()
     given = {"id": args.id, "display-name": args.name, "bot-token": args.bot_token, "chat-id": args.chat_id}
     config.update({k: check_value(k, v) for k, v in given.items() if v is not None})
-    if not args.yes and sys.stdin.isatty():
+    if not args.yes and sys.stdin.isatty() and any(given[name] is None for name in MAIN_SETTINGS):
         print("Claude Monitor setup. Press Enter to keep the value in [brackets].")
         for name in MAIN_SETTINGS:
             if given[name] is None:
@@ -341,15 +364,24 @@ def cmd_install(args) -> None:
                                  "if os.path.exists(app):\n"
                                  "    os.execv('/usr/bin/python3', ['/usr/bin/python3', app, *sys.argv[1:]])\n")
     print("✓ Claude Code hooks added")
-    if args.no_service:
+    if args.no_service or service_problem():
         remove_service()
-        print("- Service not installed; hooks send alerts directly")
+        why = "" if args.no_service else " (this login has no systemd user session)"
+        print(f"- No background service{why}. Alerts still work: the Claude Code hooks send them directly")
     else:
         install_service()
         print("✓ Service running, and starts by itself when you log in")
     if str(COMMAND.parent) not in os.environ.get("PATH", "").split(":"):
-        print("! Log out and back in once so your terminal finds the claude-monitor command.")
-    print("\nDone. Send a test alert with: claude-monitor test")
+        if os.getuid() == 0:  # root's login files do not add ~/.local/bin
+            print("! To use the short command claude-monitor, run this once and open a new terminal:\n"
+                  "  echo 'export PATH=\"$HOME/.local/bin:$PATH\"' >> ~/.bashrc")
+        else:
+            print("! Log out and back in once so your terminal finds the claude-monitor command.")
+    if os.getuid() == 0:
+        print("! Installed for root: only Claude Code sessions run by root send alerts.\n"
+              "  If you run Claude Code as another user, log in as that user and install again without sudo.")
+    command = "claude-monitor" if shutil.which("claude-monitor") else monitor.short_path(str(COMMAND))
+    print(f"\nDone. Send a test alert with: {command} test")
 
 
 def cmd_uninstall(args) -> None:

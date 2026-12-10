@@ -12,8 +12,8 @@ Needs Ubuntu 22.04 or newer (desktop), Claude Code, and a Telegram bot.
 4. Unpack the archive and install:
 
 ```bash
-tar xzf claude-monitor-1.0.0.tar.gz
-cd claude-monitor-1.0.0
+tar xzf claude-monitor-1.0.1.tar.gz
+cd claude-monitor-1.0.1
 ./claude-monitor install
 ```
 
@@ -39,6 +39,12 @@ To install without questions:
 ```
 
 If a package is missing: `sudo apt install python3 python3-gi libnotify-bin pipewire-bin`.
+
+Install as the user who runs Claude Code, without `sudo`. Each user's alerts are set up separately.
+
+### On a server
+
+Without a desktop or speakers, you get the Telegram alerts only. If your login has no systemd user session (common in a `root` shell), the installer skips the background service and Claude Code's hooks send the alerts directly. Nothing else changes.
 
 To upgrade, unpack the new version and run `./claude-monitor install` again. Your settings are kept.
 

@@ -28,6 +28,8 @@ if with_bot:
     if len(lines) != len(KEYS):
         sys.exit("This computer has no bot token and chat ID to bundle.")
     contents["defaults.env"] = ("\n".join(lines).encode() + b"\n", 0o600)
+    if (ROOT / "install.sh").exists():
+        contents["install.sh"] = ((ROOT / "install.sh").read_bytes(), 0o700)
 else:
     for f, (data, _) in contents.items():
         if re.search(rb"\d{8,}:[A-Za-z0-9_-]{30,}", data):
