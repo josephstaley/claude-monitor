@@ -9,12 +9,12 @@ Needs Ubuntu 22.04 or newer (desktop), Claude Code, and a Telegram bot.
 1. In Telegram, open **@BotFather**, send `/newbot` and copy the bot token. Skip this if you were given a bot to use.
 2. Open your bot, press **Start** and send it a message.
 3. Get your chat ID: open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and look for `"chat":{"id":...}`.
-4. Unpack the archive and install:
+4. Download and install:
 
 ```bash
-tar xzf claude-monitor-1.0.1.tar.gz
-cd claude-monitor-1.0.1
-./claude-monitor install
+git clone https://github.com/josephstaley/claude-monitor.git
+cd claude-monitor
+./install.sh
 ```
 
 The installer asks for four settings. Press Enter to keep the value shown in brackets.
@@ -46,7 +46,9 @@ Install as the user who runs Claude Code, without `sudo`. Each user's alerts are
 
 Without a desktop or speakers, you get the Telegram alerts only. If your login has no systemd user session (common in a `root` shell), the installer skips the background service and Claude Code's hooks send the alerts directly. Nothing else changes.
 
-To upgrade, unpack the new version and run `./claude-monitor install` again. Your settings are kept.
+To upgrade, run `git pull` and then `./install.sh` again. Your settings are kept.
+
+To set up several computers with the same bot, put the token and chat ID in a private `defaults.env` file next to `install.sh` (the script explains the format), then run `./install.sh pc-2 "PC 2"` on each one with its own ID and name. Never write the token into `install.sh` or commit it.
 
 ## Commands
 

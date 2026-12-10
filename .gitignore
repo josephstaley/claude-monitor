@@ -2,8 +2,6 @@
 dist/
 # Settings and bot tokens
 *.env
-install.sh
-claude-install.sh
 
 __pycache__/
 venv/

@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-FILES = {"claude-monitor": 0o755, "cli.py": 0o644, "monitor.py": 0o644, "bell.wav": 0o644, "README.md": 0o644}
+FILES = {"claude-monitor": 0o755, "install.sh": 0o755, "cli.py": 0o644, "monitor.py": 0o644, "bell.wav": 0o644, "README.md": 0o644}
 KEYS = ("CLAUDE_MONITOR_TELEGRAM_TOKEN", "CLAUDE_MONITOR_TELEGRAM_CHAT_ID")
 
 with_bot = "--with-bot" in sys.argv[1:]
@@ -28,8 +28,6 @@ if with_bot:
     if len(lines) != len(KEYS):
         sys.exit("This computer has no bot token and chat ID to bundle.")
     contents["defaults.env"] = ("\n".join(lines).encode() + b"\n", 0o600)
-    if (ROOT / "install.sh").exists():
-        contents["install.sh"] = ((ROOT / "install.sh").read_bytes(), 0o700)
 else:
     for f, (data, _) in contents.items():
         if re.search(rb"\d{8,}:[A-Za-z0-9_-]{30,}", data):
